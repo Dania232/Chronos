@@ -47,7 +47,7 @@ export default class UserController {
     const user = await User.findByIdAndUpdate(
       req.user.id,
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).select(profileFields);
     return respondWithProfile(res, user);
   }

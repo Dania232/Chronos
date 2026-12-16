@@ -34,7 +34,7 @@ export default class CalendarController {
     const updated = await Calendar.findOneAndUpdate(
       { _id: calendar._id, owner_id: req.user.id },
       { $set: fields },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!updated) throw new HttpError(404, 'Calendar not found');
     return success(res, await calendarWithPreferences(updated, req.user.id));
@@ -57,12 +57,12 @@ export default class CalendarController {
     let preferences;
     try {
       preferences = await CalendarPreference.findOneAndUpdate(
-        query, { $set: fields }, { new: true, upsert: true, runValidators: true },
+        query, { $set: fields }, { returnDocument: 'after', upsert: true, runValidators: true },
       );
     } catch (err) {
       if (err.code !== 11000) throw err;
       preferences = await CalendarPreference.findOneAndUpdate(
-        query, { $set: fields }, { new: true, runValidators: true },
+        query, { $set: fields }, { returnDocument: 'after', runValidators: true },
       );
     }
     return success(res, calendarObject(calendar, preferences));

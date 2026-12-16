@@ -65,3 +65,50 @@ Event color priority: individual event color, then its author's `event_color` fo
 Deleting an additional calendar removes its events, access records, personal preferences, and related invitations. Pending invitations and scheduled notifications must not remain usable after deletion. Permission and event models will be specified in their respective sections.
 
 MongoDB references do not enforce foreign keys. Creating a user and their main calendar uses a transaction; Docker configures a single-node replica set (`rs0`) to support it. This enables transactions, not database high availability.
+
+
+## Calendar permission collections
+
+`calendar_readers`, `calendar_editors`, and `calendar_auditors` each contain `_id`, required `calendar_id` and `user_id` ObjectId references. Each has a unique (`calendar_id`, `user_id`) index and a `user_id` lookup index. Ownership is stored only on the calendar, not duplicated as membership. Edit includes read; audit alone does not expose calendar entries.
+
+## events
+
+| Field | Type | Purpose |
+| :--- | :--- | :--- |
+| `_id` | ObjectId | Event identifier |
+| `calendar_id` | ObjectId, required | Parent calendar |
+| `author_id` | ObjectId, required | Creator; immutable |
+| `responsible_id` | ObjectId or null | Responsible participant; defaults to creator on creation |
+| `name` | String, required | Trimmed name |
+| `description` | String, default empty | Details |
+| `type` | String, required | `arrangement`, `reminder`, `task`; immutable |
+| `start_at`, `end_at` | Date | Arrangement interval; end defaults to start + 30 minutes |
+| `remind_at` | Date | Reminder moment |
+| `due_at` | Date | Task deadline |
+| `completed` | Boolean, default false | Task completion |
+| `color` | String or null | Individual color override |
+| `notification_at` | Date | Due time derived from event type |
+| `notification_sent_at` | Date or null | Delivery completed or no delivery required |
+| `notification_claimed_until` | Date or null | Worker lease/retry time |
+| `notification_version` | Number, default 0 | Avoids marking a rescheduled notification as delivered |
+| `created_at` | Date | Creation time |
+
+Indexes: `calendar_id`; (`calendar_id`, `notification_at`); (`notification_sent_at`, `notification_at`). API validates category-specific fields. Dates represent UTC instants, not local wall-clock strings. Overlaps are allowed. Internal notification fields are excluded from event responses.
+
+## invitations
+
+Fields: `_id`, `calendar_id`, nullable `event_id`, `inviter_id`, recipient `email`, `permissions` array, unique secret `token` (32 random bytes as hex), `expires_at` (seven days), nullable `accepted_by`, `created_at`. Token is excluded from ordinary queries. Indexes: `calendar_id`, (`event_id`, `accepted_by`), unique `token`. Accepted event invitations grant access only to that event. Expiry limits acceptance, not previously granted access. Calendar/event deletion removes related invitations.
+
+## audit_logs
+
+Fields: `_id`, indexed `calendar_id`, `actor_id`, `target_user_id`, `old_permissions`, `new_permissions`, `created_at`. Records are written transactionally with permission changes. No API exists to modify/delete them. Direct database administration is outside this application-level protection. Logs are retained after calendar deletion; no deleted-calendar audit reader is currently exposed.
+
+## holiday_cache
+
+Fields: string `_id` (`COUNTRY-YEAR`), `data` array of holiday dates/names/country codes, `fetched_at`. Data comes from Nager.Date; refresh interval is 24 hours, with cached fallback on source failure.
+
+## Backup and recovery
+
+Every hour the backend writes a compressed Extended JSON snapshot of all application collections, preserving ObjectIds, Dates, and index definitions. Snapshots use a read transaction; files are written atomically under the separate `backups/` bind mount, with the latest 24 retained. New writes are buffered in RAM through a MongoDB change stream. Recovery restores the latest snapshot, replays buffered document changes, and recreates indexes. Database/collection drops pause automatic backups to protect the last copy; normal API requests are blocked during detected loss/recovery. Maintenance commands use an internal Unix socket, not public API routes.
+
+This protects the agreed scenario of database deletion while the backend remains alive. A backend crash loses buffered changes; backups on the same physical disk do not protect against losing that disk. Exactly-once external email delivery and point-in-time recovery across backend process loss are not claimed.

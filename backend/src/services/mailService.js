@@ -3,14 +3,14 @@ import HttpError from '../utils/HttpError.js';
 
 async function sendTokenEmail(to, token, action, subject) {
   const baseUrl = process.env.APP_URL || 'http://localhost:8080';
-  const endpoint = new URL(`/api/auth/${action}/${token}`, baseUrl).toString();
+  const endpoint = new URL(`/${action === 'register' ? 'confirm-email' : 'password-reset'}/${token}`, baseUrl).toString();
 
   try {
     await transporter.sendMail({
       from: process.env.MAIL_FROM || 'Chronos <chronos@example.com>',
-      to,
+      to: { address: to },
       subject,
-      text: `${subject}\n\nSend a POST request to:\n${endpoint}\n\n${action === 'password-reset' ? 'Include password and password_confirmation in the JSON body. This link expires in one hour.' : 'No request body is needed.'}`,
+      text: `${subject}\n\n${endpoint}\n\n${action === 'password-reset' ? 'Відкрийте посилання й установіть новий пароль протягом години.' : 'Відкрийте посилання й натисніть кнопку підтвердження.'}`,
     });
   } catch {
     throw new HttpError(503, 'Email service unavailable');

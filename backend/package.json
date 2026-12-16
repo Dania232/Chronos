@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "backup": "node scripts/maintenance.js backup",
+    "restore": "node scripts/maintenance.js restore",
+    "backup:status": "node scripts/maintenance.js status"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
