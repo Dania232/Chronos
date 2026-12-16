@@ -42,4 +42,4 @@ Indexes: unique `token_hash`; TTL on `expires_at` with `expireAfterSeconds: 0`. 
 
 Index: unique `owner_id` restricted to documents where `is_main: true`, preventing multiple main calendars for one user. Other calendar fields will be added separately.
 
-MongoDB references do not enforce foreign keys. Creating a user and their main calendar must preserve consistency; multi-document transactions require a replica set, which the current Docker configuration does not yet provide.
+MongoDB references do not enforce foreign keys. Creating a user and their main calendar uses a transaction; Docker configures a single-node replica set (`rs0`) to support it. This enables transactions, not database high availability.
