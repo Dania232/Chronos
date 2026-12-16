@@ -9,6 +9,8 @@ MongoDB with Mongoose. Keep Usof field names where practical. `_id` is an Object
 | `_id` | ObjectId | User identifier. |
 | `login` | String, required | Unique login, maximum 50 characters. |
 | `email` | String, required | Unique email, maximum 100 characters. |
+| `region` | String, required, no default | ISO 3166-1 alpha-2 country code, e.g. `UA`; selects national holidays. |
+| `timezone` | String, required, no default | Valid IANA time zone, e.g. `Europe/Kyiv`; determines displayed local time. |
 | `password_hash` | String, required | bcrypt password hash, cost 10. |
 | `is_confirmed` | Boolean, default `false` | Email confirmation status. |
 | `confirm_token` | String, default `null` | Email confirmation token; random 32 bytes encoded as hex. |
@@ -18,7 +20,7 @@ MongoDB with Mongoose. Keep Usof field names where practical. `_id` is an Object
 
 Indexes: unique `login`; unique `email`.
 
-`password_confirmation` is not stored. Password hashes and confirmation/recovery tokens are excluded from profile responses. Confirmation-token expiry is not yet specified. No global `role` field; access belongs to individual calendars. Profile fields will be added separately.
+`password_confirmation` is not stored. Password hashes and confirmation/recovery tokens are excluded from profile responses. Confirmation-token expiry is not yet specified. No global `role` field; access belongs to individual calendars. No `full_name` field. Login is immutable. Users can update only their own `region` and `timezone`; neither can be cleared. Changing a time zone changes presentation, not the stored instant of an existing timed event.
 
 ## revoked_tokens
 

@@ -31,6 +31,8 @@ Unexpected server failures return `500`; oversized JSON bodies return `413`.
 | `email` | String | Yes | Valid unique email, maximum 100 characters; stored lowercase |
 | `password` | String | Yes | Password, 1–72 UTF-8 bytes |
 | `password_confirmation` | String | Yes | Must match `password` |
+| `region` | String | Yes | ISO 3166-1 alpha-2 country code, e.g. `UA`; no default |
+| `timezone` | String | Yes | Valid IANA time zone, e.g. `Europe/Kyiv`; no default |
 
 #### Response Body
 
@@ -145,9 +147,46 @@ Unexpected server failures return `500`; oversized JSON bodies return `413`.
 
 # Users
 
+Both methods require `Authorization: Bearer <token>` and operate only on the authenticated user's profile.
+
 ## GET /api/users/me
 
+**Description:** Returns the current user's profile without password hashes or confirmation/recovery tokens.
+
+**Request Body:** None.
+
+#### Response Body (`200 OK`)
+
+Common success fields plus `data`:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `data.id` | String | User identifier |
+| `data.login` | String | Immutable login |
+| `data.email` | String | Email address |
+| `data.region` | String | Country code |
+| `data.timezone` | String | Time zone |
+| `data.is_confirmed` | Boolean | Email confirmation status |
+| `data.created_at` | String | Registration time in ISO 8601 format |
+
+**Errors:** `401` authentication unavailable.
+
 ## PATCH /api/users/me
+
+**Description:** Updates the current user's region and/or time zone. Login, email, password, and other fields cannot be changed through this endpoint.
+
+#### Request Body
+
+| Field | Type | Required | Description |
+| :--- | :--- | :---: | :--- |
+| `region` | String | No | ISO 3166-1 alpha-2 country code, e.g. `UA` |
+| `timezone` | String | No | Valid IANA time zone, e.g. `Europe/Kyiv` |
+
+Supply at least one field; neither may be empty or null. Unknown fields are rejected. A region change selects the corresponding holiday calendar; a time-zone change does not shift existing timed events to a different instant.
+
+**Response Body (`200 OK`):** Same as `GET /api/users/me`, with updated values.
+
+**Errors:** `400` empty update, invalid values, or unsupported fields; `401` authentication unavailable.
 
 # Calendars
 
