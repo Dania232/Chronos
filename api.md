@@ -8,6 +8,10 @@
 
 ## POST /api/auth/logout
 
+## POST /api/auth/password-reset
+
+## POST /api/auth/password-reset/:confirm_token
+
 # Users
 
 ## GET /api/users/me
