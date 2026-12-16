@@ -7,6 +7,7 @@ import Calendar from '../models/Calendar.js';
 import RevokedToken, { hashToken } from '../models/RevokedToken.js';
 import MailService from '../services/mailService.js';
 import HttpError from '../utils/HttpError.js';
+import { validRegion, validTimezone } from '../utils/profileValidation.js';
 
 const success = (res, extra = {}) => res.status(200).json({ status: 'success', status_code: 1, ...extra });
 const validEmail = email => typeof email === 'string' && email.length <= 100
@@ -23,9 +24,13 @@ function validatePassword(password, confirmation) {
 export default class AuthController {
   static async register(req, res) {
     const { login, email, password, password_confirmation } = req.body;
+    const { region, timezone } = req.body;
     if (typeof login !== 'string' || !login.trim() || login.trim().length > 50 || login.includes('@')
       || !validEmail(email)) throw new HttpError(400, 'Valid login and email are required');
     validatePassword(password, password_confirmation);
+    if (!validRegion(region) || !validTimezone(timezone)) {
+      throw new HttpError(400, 'Valid region and time zone are required');
+    }
 
     const normalizedLogin = login.trim();
     const normalizedEmail = email.toLowerCase();
@@ -41,6 +46,7 @@ export default class AuthController {
       const [user] = await User.create([{
         login: normalizedLogin, email: normalizedEmail,
         password_hash: passwordHash, confirm_token: confirmToken,
+        region, timezone,
       }], { session });
       await Calendar.create([{ owner_id: user._id, name: 'My calendar', is_main: true }], { session });
       await MailService.sendRegistrationConfirmationEmail(normalizedEmail, confirmToken);
