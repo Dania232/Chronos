@@ -32,16 +32,36 @@ Indexes: unique `login`; unique `email`.
 
 Indexes: unique `token_hash`; TTL on `expires_at` with `expireAfterSeconds: 0`. TTL cleanup is asynchronous and does not replace checking JWT expiration. Unlike Usof's Unix-seconds field, this is a Date.
 
-## calendars: registration fields
+## calendars
 
 | Field | Type | Purpose |
 |---|---|---|
 | `_id` | ObjectId | Calendar identifier. |
 | `owner_id` | ObjectId, required | Reference to `users._id`. |
-| `name` | String, required | Initial main-calendar name: `My calendar`. |
+| `name` | String, required | Nonempty calendar name, trimmed. Initial main-calendar name: `My calendar`. |
+| `description` | String, default `""` | Calendar description. |
+| `color` | String, default `#446b5a` | Base event color in `#RRGGBB` format. |
 | `is_main` | Boolean, default `false` | `true` for the automatically created main calendar. |
 | `created_at` | Date, default current time | Creation time. |
 
-Index: unique `owner_id` restricted to documents where `is_main: true`, preventing multiple main calendars for one user. Other calendar fields will be added separately.
+Indexes: `owner_id` for calendar lists; unique `owner_id` restricted to documents where `is_main: true`, preventing multiple main calendars for one user.
+
+Only the owner can change calendar metadata or delete the calendar. The main calendar cannot be deleted or hidden. Ownership and `is_main` cannot be changed through calendar updates.
+
+## calendar_preferences
+
+| Field | Type | Purpose |
+|---|---|---|
+| `_id` | ObjectId | Record identifier. |
+| `calendar_id` | ObjectId, required | Reference to `calendars._id`. |
+| `user_id` | ObjectId, required | Reference to `users._id`. |
+| `hidden` | Boolean, default `false` | Hides the calendar only for this user. |
+| `event_color` | String, default `null` | Color of this user's events in this calendar, in `#RRGGBB` format. `null` uses the calendar's base color. |
+
+Index: unique pair (`calendar_id`, `user_id`). A missing preference record means the defaults above; create it on the first settings update.
+
+Event color priority: individual event color, then its author's `event_color` for that calendar, then the calendar's `color`. All participants see the resulting color. Visibility remains personal.
+
+Deleting an additional calendar removes its events, access records, personal preferences, and related invitations. Pending invitations and scheduled notifications must not remain usable after deletion. Permission and event models will be specified in their respective sections.
 
 MongoDB references do not enforce foreign keys. Creating a user and their main calendar uses a transaction; Docker configures a single-node replica set (`rs0`) to support it. This enables transactions, not database high availability.
